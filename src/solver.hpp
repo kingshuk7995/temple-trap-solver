@@ -1,13 +1,14 @@
 #pragma once
 
 #include <algorithm>
+#include <ankerl/unordered_dense.h>
+#include <cstddef>
+#include <cstdint>
 #include <functional>
-#include <iostream>
 #include <limits>
 #include <optional>
-#include <queue>
+#include <ranges>
 #include <type_traits>
-#include <unordered_map>
 #include <vector>
 
 /**
@@ -15,7 +16,8 @@
  */
 template <typename F, typename StateType>
 concept SuccessorFunc = requires(F f, const StateType& s) {
-  { f(s) } -> std::same_as<std::vector<StateType>>;
+  requires std::ranges::input_range<decltype(f(s))>;
+  requires std::same_as<std::ranges::range_value_t<decltype(f(s))>, StateType>;
 };
 
 /**
@@ -27,12 +29,13 @@ concept GoalTestFunc = requires(F f, const StateType& s) {
 };
 
 /**
- * Concepts for Heauristic Function type for A*
+ * Concepts for Heuristic Function type for A*
  */
 template <typename F, typename StateType>
 concept HeuristicFunc = requires(F f, const StateType& s) {
   { f(s) } -> std::convertible_to<int>;
 };
+
 /**
  * Concepts for Cost Function type for A*
  */
@@ -40,6 +43,7 @@ template <typename F, typename StateType>
 concept CostFunc = requires(F f, const StateType& a, const StateType& b) {
   { f(a, b) } -> std::convertible_to<int>;
 };
+
 /**
  * Concepts for copyability of state needed for A*
  */
@@ -49,53 +53,9 @@ concept AStarState = std::copyable<StateType>;
 /**
  * @brief Generic A* (A-star) pathfinding algorithm.
  *
- * This implementation of A* works with any user-defined state type,
- * as long as it satisfies the @ref AStarState concept and provides
- * suitable hash and equality functions for use in unordered maps.
- *
- * The algorithm uses a priority queue (min-heap) for open set management
- * and unordered maps to maintain g-scores and f-scores.
- * It returns the path from the start state to the goal as a vector of states,
- * or `std::nullopt` if no path is found.
- *
- * @tparam StateType The type representing each search state.
- *                   Must satisfy the @ref AStarState concept.
- * @tparam Succ      Function type satisfying @ref SuccessorFunc<StateType>.
- *                   Should return a `std::vector<StateType>` of successor
- * states.
- * @tparam Goal      Function type satisfying @ref GoalTestFunc<StateType>.
- *                   Should return `true` if the given state is a goal.
- * @tparam Heur      Function type satisfying @ref HeuristicFunc<StateType>.
- *                   Should return an integer heuristic estimate of
- * cost-to-goal.
- * @tparam Cost      Function type satisfying @ref CostFunc<StateType>.
- *                   Should return an integer transition cost between two
- * states.
- * @tparam Hash      Hash functor for `StateType`. Defaults to
- * `std::hash<StateType>`.
- * @tparam Eq        Equality functor for `StateType`. Defaults to
- * `std::equal_to<StateType>`.
- *
- * @param start          The initial state.
- * @param get_successors  Function that returns successors of a given state.
- * @param is_goal         Function that checks whether a state is the goal.
- * @param heuristic       Function that computes heuristic cost for a state.
- * @param cost_between    Function that computes the actual cost between two
- * states.
- * @param hash            (Optional) Hash function object for unordered_map.
- * @param eq              (Optional) Equality comparator for unordered_map.
- *
- * @return `std::optional<std::vector<StateType>>` containing the sequence
- *         of states from start to goal if a path exists; `std::nullopt`
- * otherwise.
- *
- * @note The algorithm assumes that the heuristic is *admissible* (never
- * overestimates).
- * @warning This version uses dynamic memory (`std::unordered_map`,
- * `std::priority_queue`). For deterministic or real-time systems, consider
- * replacing them with `std::pmr::unordered_map` or fixed-size arena-based
- * containers.
- * @see AStarState, SuccessorFunc, GoalTestFunc, HeuristicFunc, CostFunc
+ * Uses a single contiguous `ankerl::unordered_dense::map` (storing each visited
+ * state once alongside its g-score and parent index) and a bucket queue
+ * (Dial's algorithm) for O(1) amortized open-set operations on integer f-costs.
  */
 template <AStarState StateType, SuccessorFunc<StateType> Succ,
           GoalTestFunc<StateType> Goal, HeuristicFunc<StateType> Heur,
@@ -108,72 +68,87 @@ std::optional<std::vector<StateType>> astar(const StateType& start,
                                             Hash hash = Hash{}, Eq eq = Eq{}) {
   if (is_goal(start)) return std::vector<StateType>{start};
 
-  using ScoreMap = std::unordered_map<StateType, int, Hash, Eq>;
-  using CameFrom = std::unordered_map<StateType, StateType, Hash, Eq>;
+  constexpr std::uint32_t kNoParent = std::numeric_limits<std::uint32_t>::max();
 
-  const int INF = std::numeric_limits<int>::max();
-
-  ScoreMap g_score(0, hash, eq);
-  ScoreMap f_score(0, hash, eq);
-  CameFrom came_from(0, hash, eq);
-
-  /// Priority queue node
-  struct PQNode {
-    int f;
-    std::size_t counter;  /// tie-breaker
-    StateType state;
+  struct NodeMeta {
+    int g;
+    std::uint32_t parent;
   };
-  struct Compare {
-    bool operator()(const PQNode& a, const PQNode& b) const {
-      if (a.f != b.f) return a.f > b.f;
-      return a.counter > b.counter;
+
+  // Single dense hash map: elements are stored contiguously in `values()`,
+  // and without erase(), insertion indices remain stable across rehashes.
+  ankerl::unordered_dense::map<StateType, NodeMeta, Hash, Eq> visited(
+      1024, hash, eq);
+
+  struct OpenEntry {
+    int g;
+    std::uint32_t id;
+  };
+
+  // Bucket queue indexed by f-score (O(1) amortized push/pop, LIFO tie-breaking)
+  std::vector<std::vector<OpenEntry>> buckets(128);
+  std::size_t open_count = 0;
+  std::size_t min_f = 0;
+
+  auto push_open = [&](int f, int g, std::uint32_t id) {
+    const std::size_t idx = (f > 0) ? static_cast<std::size_t>(f) : 0;
+    if (idx >= buckets.size()) {
+      buckets.resize(idx + 32);
     }
+    buckets[idx].push_back(OpenEntry{g, id});
+    if (open_count == 0 || idx < min_f) {
+      min_f = idx;
+    }
+    ++open_count;
   };
-  std::priority_queue<PQNode, std::vector<PQNode>, Compare> open_pq;
 
-  /// Initialize
-  g_score[start] = 0;
-  f_score[start] = heuristic(start);
-  std::size_t push_counter = 0;
-  open_pq.emplace(PQNode{f_score[start], push_counter++, start});
+  visited.emplace(start, NodeMeta{0, kNoParent});
+  push_open(heuristic(start), 0, 0);
 
-  while (!open_pq.empty()) {
-    PQNode top = open_pq.top();
-    open_pq.pop();
-    StateType current = std::move(top.state);
+  while (open_count > 0) {
+    while (buckets[min_f].empty()) {
+      ++min_f;
+    }
+    const OpenEntry top = buckets[min_f].back();
+    buckets[min_f].pop_back();
+    --open_count;
 
-    // Skip if this node has a worse f than the latest
-    auto it_f = f_score.find(current);
-    if (it_f != f_score.end() && top.f > it_f->second) continue;
+    const auto& cur_kv = visited.values()[top.id];
+    if (top.g > cur_kv.second.g) continue;
+
+    // Copy state before expanding (insertions into `visited` may reallocate)
+    const StateType current = cur_kv.first;
+    const int g_current = top.g;
 
     if (is_goal(current)) {
-      // path
       std::vector<StateType> path;
-      path.push_back(current);
-      while (!eq(current, start)) {
-        current = came_from.at(current);
-        path.push_back(current);
+      std::uint32_t idx = top.id;
+      while (idx != kNoParent) {
+        const auto& kv = visited.values()[idx];
+        path.push_back(kv.first);
+        idx = kv.second.parent;
       }
       std::reverse(path.begin(), path.end());
       return path;
     }
 
     for (const StateType& nb : get_successors(current)) {
-      int g_current = g_score[current];
-      int tentative_g = g_current + cost_between(current, nb);
-
-      auto it_g_nb = g_score.find(nb);
-      int g_nb = (it_g_nb != g_score.end()) ? it_g_nb->second : INF;
-
-      if (tentative_g < g_nb) {
-        came_from.insert_or_assign(nb, current);
-        g_score.insert_or_assign(nb, tentative_g);
-        int nb_f = tentative_g + heuristic(nb);
-        f_score.insert_or_assign(nb, nb_f);
-        open_pq.emplace(PQNode{nb_f, push_counter++, nb});
+      const int tentative_g = g_current + cost_between(current, nb);
+      auto [it, inserted] =
+          visited.try_emplace(nb, NodeMeta{tentative_g, top.id});
+      if (inserted) {
+        const auto nb_id = static_cast<std::uint32_t>(it - visited.begin());
+        const int nb_f = tentative_g + heuristic(nb);
+        push_open(nb_f, tentative_g, nb_id);
+      } else if (tentative_g < it->second.g) {
+        it->second.g = tentative_g;
+        it->second.parent = top.id;
+        const auto nb_id = static_cast<std::uint32_t>(it - visited.begin());
+        const int nb_f = tentative_g + heuristic(nb);
+        push_open(nb_f, tentative_g, nb_id);
       }
     }
   }
 
-  return std::nullopt;  /// No path
+  return std::nullopt;  // No path
 }

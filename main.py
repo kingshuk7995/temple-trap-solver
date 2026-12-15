@@ -56,9 +56,6 @@ class GameModel(QObject):
             tile_configs = tile_configs.toVariant()
             
         input_data = [(0, 0)] * 10
-        for i in range(10):
-            input_data[i] = (0, 0)
-            
         input_data[0] = (0, 0) # Goal is always 0
             
         used_pos = set()
@@ -75,17 +72,13 @@ class GameModel(QObject):
                 input_data[9] = (pos, 0)
                 break
 
-        # Re-initialize controller
+        # Re-initialize controller and verify solvability (caching initial hint path)
         new_controller = tt.GameController(tuple(input_data), pawn_pos)
-        
-        # Verify it is solvable
         initial_state = new_controller.get_current_state()
-        path = [initial_state]
-        temp_controller = tt.GameController(tuple(input_data), pawn_pos)
-        
-        is_solvable = temp_controller.is_goal()
+
+        is_solvable = new_controller.is_goal()
         if not is_solvable:
-            hint = temp_controller.get_hint()
+            hint = new_controller.get_hint()
             if hint is not None:
                 is_solvable = True
 

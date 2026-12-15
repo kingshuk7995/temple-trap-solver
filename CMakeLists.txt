@@ -31,7 +31,7 @@ endif()
 message(STATUS "Build type: ${CMAKE_BUILD_TYPE}")
 
 # ------------------------------------------------------------
-# Fetch nanobind
+# Fetch nanobind & ankerl/unordered_dense
 # ------------------------------------------------------------
 find_package(Python COMPONENTS Interpreter Development.Module REQUIRED)
 
@@ -41,7 +41,12 @@ FetchContent_Declare(
   GIT_REPOSITORY https://github.com/wjakob/nanobind.git
   GIT_TAG v2.0.0
 )
-FetchContent_MakeAvailable(nanobind)
+FetchContent_Declare(
+  unordered_dense
+  GIT_REPOSITORY https://github.com/martinus/unordered_dense.git
+  GIT_TAG v4.5.0
+)
+FetchContent_MakeAvailable(nanobind unordered_dense)
 
 # ------------------------------------------------------------
 # Source files
@@ -52,4 +57,12 @@ set(SOURCES
 
 nanobind_add_module(temple_trap_core ${SOURCES})
 target_include_directories(temple_trap_core PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(temple_trap_core PRIVATE unordered_dense::unordered_dense)
+
+# Enable LTO/IPO for Release builds when supported
+include(CheckIPOSupported)
+check_ipo_supported(RESULT ipo_supported OUTPUT ipo_error)
+if(ipo_supported AND CMAKE_BUILD_TYPE STREQUAL "Release")
+    set_property(TARGET temple_trap_core PROPERTY INTERPROCEDURAL_OPTIMIZATION TRUE)
+endif()
 

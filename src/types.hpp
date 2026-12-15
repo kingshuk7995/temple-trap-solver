@@ -9,7 +9,7 @@
 #include <cstdint>
 #include <utility>
 
-enum class TileNames : std::size_t {
+enum class TileNames : std::uint8_t {
   Goal = 0,
   A = 1,
   B = 2,
