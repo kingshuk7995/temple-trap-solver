@@ -14,9 +14,12 @@ CTestTestfile.cmake
 Testing/
 _deps/
 
-# vcpkg & fetched Qt6 SDK
-vcpkg_installed/
-/qt/
+# Web / Vite / Generated WASM
+web/node_modules/
+web/dist/
+web/public/temple_trap.js
+web/public/temple_trap.wasm
+web/public/levels.json
 aqtinstall.log
 
 # Clangd / LSP cache

@@ -1,7 +1,0 @@
-{
-  "name": "temple-trap-solver",
-  "version-string": "1.0.0",
-  "dependencies": [
-    "unordered-dense"
-  ]
-}
