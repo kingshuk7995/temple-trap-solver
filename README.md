@@ -1,6 +1,6 @@
 # 🏯 Temple Trap Solver
 
-A command-line and graphical solver for the **Temple Trap** puzzle game.
+A native C++23 & Qt6/QML graphical solver for the **Temple Trap** puzzle game.
 
 **Game Link:** [Temple Trap – SmartGames](https://www.smartgames.eu/uk/one-player-games/temple-trap-0)
 
@@ -9,54 +9,28 @@ A command-line and graphical solver for the **Temple Trap** puzzle game.
 ## ⚙️ Compilation
 
 ### 🧩 Prerequisites
-- A C++ compiler supporting **C++23**
-- **CMake**
-- **Ninja** (preferred) or **Make**
-- **Make** for compilation
+- A C++ compiler supporting **C++23** (GCC, Clang, or MSVC)
+- **CMake** (≥ 3.21) & **Ninja**
+- **vcpkg** with `VCPKG_ROOT` set in your environment (`unordered-dense` is managed via `vcpkg.json`)
+- **Qt6** is auto-fetched as prebuilt binaries via `aqtinstall` (`aqt` or `uvx`) during CMake configure if not already installed on the system
 
 ---
 
-### 🏗️ Build the project
+### 🏗️ Build & Run
 
 ```bash
-make
+export VCPKG_ROOT=/path/to/vcpkg
+cmake --workflow --preset linux-release
+./build/linux-release/temple_trap
 ```
-
----
-
-### ▶️ Run the executable
-
-The compiled binary will be located in:
-```bash
-make run
-```
-
-You can run it directly from the terminal.
-
----
-
-## 🎮 Running the Solver
-
-- The solver takes input interactively from the terminal.  
-- For each tile **A to H**, provide:
-  - **Position** on the board (1–9)
-  - **Orientation** (1–4)
-- Provide the **Pawn** position on the board (1-9)
-- The solver then applies the **A\*** algorithm to find a solution.
-
-### 🧾 Output:
-  - Opens a gui where you can play and get next move hint.
-  - Moves are cached.
 
 ---
 
 ## 🧠 Approach
 
-- The solver uses an **A\*** search algorithm with a custom heuristic.
-- The heuristic is a **modified Manhattan distance** between the pawn and the goal.
-- Implementation involves two main classes:
-  - **`Board`** → Encapsulates tile orientations and board structure.
-  - **`State`** → Represents the full configuration at each search step.
+- The solver uses an **A\*** search algorithm with an admissible Manhattan + exit-tile heuristic.
+- Uses a compact 12-byte `State`, 44-bit packed SplitMix64 hashing, stack-allocated successor generation, `ankerl::unordered_dense::map`, and a Dial bucket queue.
+- UI is rendered natively with **Qt6 / QML** (`qml/`), backed directly by the C++ `GameModel` (`src/game_model.hpp`).
 
 ---
 
@@ -64,9 +38,9 @@ You can run it directly from the terminal.
 
 | File | Description |
 |------|--------------|
-| [`solver.hpp`](src/solver.hpp) | Type-safe, generic A\* algorithm implementation. |
-| [`board.hpp`](src/board.hpp) | Implements the `Board` and `State` classes. |
-
-### Refer to the **comments** in the source files for detailed documentation.
----
-
+| [`src/solver.hpp`](src/solver.hpp) | Generic A\* implementation using `ankerl::unordered_dense::map` and a bucket queue. |
+| [`src/board.hpp`](src/board.hpp) | `Board` precomputed move masks, `State`, zero-allocation successors, and admissible heuristic. |
+| [`src/game_controller.hpp`](src/game_controller.hpp) | Game state controller with O(1) hint path caching. |
+| [`src/game_model.hpp`](src/game_model.hpp) | Qt6 `QObject` model bridging `GameController` and `levels.json` to QML. |
+| [`src/main.cpp`](src/main.cpp) | Application entry point loading `qml/Main.qml`. |
+| [`vcpkg.json`](vcpkg.json) | vcpkg manifest (`unordered-dense`, `qtbase`, `qtdeclarative`). |
