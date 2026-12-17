@@ -1,15 +1,58 @@
-CMakeLists.txt.user
+# Build directories
+/build/
+/out/
+/cmake-build-*/
+CMakeUserPresets.json
+
+# CMake / Ninja generated files
 CMakeCache.txt
-CMakeFiles
-CMakeScripts
-Testing
+CMakeFiles/
 cmake_install.cmake
 install_manifest.txt
 compile_commands.json
 CTestTestfile.cmake
-_deps
-CMakeUserPresets.json
+Testing/
+_deps/
 
-build/
+# vcpkg & fetched Qt6 SDK
+vcpkg_installed/
+/qt/
+aqtinstall.log
+
+# Clangd / LSP cache
+.cache/
+
+# Compiled Object & Binary files
+*.o
+*.obj
+*.lo
+*.slo
+*.d
+*.pch
+*.gch
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.a
+*.so
+*.so.*
+*.dylib
+*.dll
+*.exe
+
+# IDEs & Editors
+.vs/
 .vscode/
-.venv/
+.idea/
+*.suo
+*.user
+*.sln
+*.vcxproj*
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
