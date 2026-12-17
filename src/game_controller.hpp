@@ -93,4 +93,19 @@ class GameController {
     }
     return false;
   }
+
+  /// @brief Return valid pawn destination positions and valid slidable tile positions
+  std::pair<std::vector<int8_t>, std::vector<int8_t>> get_valid_moves() const {
+    std::vector<int8_t> pawn_moves;
+    std::vector<int8_t> tile_moves;
+    auto successors = current_state.successors(board);
+    for (const auto& succ : successors) {
+      if (succ.pawn_pos != current_state.pawn_pos) {
+        pawn_moves.push_back(succ.pawn_pos);
+      } else if (succ.water_pos != current_state.water_pos) {
+        tile_moves.push_back(succ.water_pos);
+      }
+    }
+    return {std::move(pawn_moves), std::move(tile_moves)};
+  }
 };

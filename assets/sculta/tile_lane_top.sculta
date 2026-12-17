@@ -1,0 +1,17 @@
+# Temple Trap — Top-only Straight Lane (Tile C)
+# Base orientation 3: Top walkway open on -X (Left) and +X (Right)
+# Stone masonry walls on +Y (Up) and -Y (Down)
+units("mm")
+
+_top_wall = box(98, 22, 44, at=(0, 38, 22))
+_bottom_wall = box(98, 22, 44, at=(0, -38, 22))
+_base_slab = box(98, 98, 12, at=(0, 0, 6))
+
+stone = _base_slab | add(_top_wall) | add(_bottom_wall)
+  | bevel(top_rim, 2.0)
+  | mat("temple_stone", color=(0.74, 0.80, 0.72), roughness=0.78, metallic=0.02)
+
+# Elevated green straight corridor (z = 12..34) running -X to +X
+walkway = box(98, 54, 22, at=(0, 0, 23))
+  | bevel(top_rim, 1.5)
+  | mat("moss_top", color=(0.24, 0.62, 0.16), roughness=0.45, metallic=0.05)

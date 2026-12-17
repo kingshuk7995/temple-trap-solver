@@ -1,0 +1,14 @@
+# Temple Trap — Bottom-only L-corridor with Hole (Tiles F, G, H)
+# Base orientation 3: Ground floor open on +Y (Up) and +X (Right)
+# Stone walls on -X (Left) and -Y (Down)
+units("mm")
+
+_left_wall = box(22, 98, 44, at=(-38, 0, 22))
+_bottom_wall = box(98, 22, 44, at=(0, -38, 22))
+_floor_slab = box(98, 98, 14, at=(0, 0, 7))
+_pawn_hole = cyl(11, 14, segs=32, at=(8, 8, 11))
+
+stone = _floor_slab | add(_left_wall) | add(_bottom_wall)
+  | cut(_pawn_hole)
+  | bevel(top_rim, 1.8)
+  | mat("temple_stone", color=(0.76, 0.85, 0.76), roughness=0.72, metallic=0.02)

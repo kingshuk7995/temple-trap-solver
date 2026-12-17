@@ -1,0 +1,21 @@
+# Temple Trap — Outer Stone Board Frame + Exit Doorway + Water Basin
+# Inner grid spans -150..+150 mm (3x3 tiles of 100mm each) sitting at z = 0
+# Exit doorway is on -X (Left) wall at Cell 1 (y = +100 mm, top walkway z = 34 mm)
+units("mm")
+
+_outer = box(356, 356, 52, at=(0, 0, 20))
+_inner_cut = box(302, 302, 52, at=(0, 0, 26))
+_exit_cut = box(40, 56, 20, at=(-164, 100, 44))
+
+frame = _outer | cut(_inner_cut) | cut(_exit_cut)
+  | bevel(top_rim, 2.5)
+  | mat("frame_stone", color=(0.70, 0.73, 0.65), roughness=0.82, metallic=0.03)
+
+# Green exit threshold pad flush with tile Top walkways (z = 34 mm)
+exit_pad = box(26, 54, 6, at=(-164, 100, 31))
+  | bevel(top_rim, 1.0)
+  | mat("exit_moss", color=(0.24, 0.66, 0.18), roughness=0.45, metallic=0.05)
+
+# Recessed turquoise water basin sitting cleanly below tiles (z = -4..0 mm)
+water = box(302, 302, 4, at=(0, 0, -2))
+  | mat("water_basin", color=(0.06, 0.58, 0.86), roughness=0.16, metallic=0.1)

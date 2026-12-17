@@ -62,6 +62,22 @@ class WasmGameController {
     return controller_.get_hint().has_value();
   }
 
+  val get_valid_moves() const {
+    auto [pawn_moves, tile_moves] = controller_.get_valid_moves();
+    val res = val::object();
+    val pm = val::array();
+    for (unsigned i = 0; i < pawn_moves.size(); ++i) {
+      pm.set(i, static_cast<int>(pawn_moves[i]));
+    }
+    val tm = val::array();
+    for (unsigned i = 0; i < tile_moves.size(); ++i) {
+      tm.set(i, static_cast<int>(tile_moves[i]));
+    }
+    res.set("pawnMoves", pm);
+    res.set("tileMoves", tm);
+    return res;
+  }
+
  private:
   static input_tile_data_t parse_tiles(
       const val& tiles_js,
@@ -94,5 +110,6 @@ EMSCRIPTEN_BINDINGS(temple_trap_wasm) {
       .function("moveTile", &WasmGameController::move_tile)
       .function("movePawn", &WasmGameController::move_pawn)
       .function("applyHint", &WasmGameController::apply_hint)
-      .function("isSolvable", &WasmGameController::is_solvable);
+      .function("isSolvable", &WasmGameController::is_solvable)
+      .function("getValidMoves", &WasmGameController::get_valid_moves);
 }

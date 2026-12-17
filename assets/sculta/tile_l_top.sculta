@@ -1,0 +1,17 @@
+# Temple Trap — Top-only L-corridor (Tiles A, B)
+# Base orientation 3: Top walkway open on +Y (Up) and +X (Right)
+# Stone masonry walls on -X (Left) and -Y (Down)
+units("mm")
+
+_left_wall = box(22, 98, 44, at=(-38, 0, 22))
+_bottom_wall = box(98, 22, 44, at=(0, -38, 22))
+_base_slab = box(98, 98, 12, at=(0, 0, 6))
+
+stone = _base_slab | add(_left_wall) | add(_bottom_wall)
+  | bevel(top_rim, 2.0)
+  | mat("temple_stone", color=(0.74, 0.80, 0.72), roughness=0.78, metallic=0.02)
+
+# Elevated green top walkway (z = 12..34) in the open L-corridor (+X, +Y)
+walkway = box(76, 76, 22, at=(11, 11, 23))
+  | bevel(top_rim, 1.5)
+  | mat("moss_top", color=(0.24, 0.62, 0.16), roughness=0.45, metallic=0.05)
