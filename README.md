@@ -16,12 +16,21 @@ A native C++23 & Qt6/QML graphical solver for the **Temple Trap** puzzle game.
 
 ---
 
-### 🏗️ Build & Run
+### 🏗️ Build & Run (Desktop Qt6)
 
 ```bash
 export VCPKG_ROOT=/path/to/vcpkg
 cmake --workflow --preset linux-release
 ./build/linux-release/temple_trap
+```
+
+### 🌐 Build & Run (WebAssembly / Emscripten)
+
+```bash
+source /path/to/emsdk/emsdk_env.sh
+cmake --workflow --preset wasm-release
+python3 -m http.server 8080 -d build/wasm-release
+# Open http://localhost:8080 in your browser
 ```
 
 ---

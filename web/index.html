@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Temple Trap Solver (WebAssembly)</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Loading Screen -->
+    <section id="screen-loading" class="screen active">
+      <h1 class="title">Temple Trap</h1>
+      <p class="subtitle">Loading WebAssembly solver...</p>
+    </section>
+
+    <!-- Main Menu -->
+    <section id="screen-menu" class="screen">
+      <h1 class="title">Temple Trap</h1>
+      <p class="subtitle">C++23 A* Solver · WebAssembly</p>
+      <div class="menu-buttons">
+        <button id="btn-play-campaign" class="btn btn-primary">Play Campaign</button>
+        <button id="btn-custom-builder" class="btn btn-teal">Custom Level Builder</button>
+      </div>
+    </section>
+
+    <!-- Game Screen -->
+    <section id="screen-game" class="screen">
+      <button id="btn-game-back" class="btn btn-back">← Back to Menu</button>
+      <h2 class="heading">Temple Trap</h2>
+      <div id="level-label" class="level-label">Level 1 / 3</div>
+
+      <div id="game-board" class="board">
+        <div class="exit-indicator" title="Goal Exit"></div>
+        <div id="game-water" class="water"></div>
+        <div id="game-tiles" class="tiles-layer"></div>
+        <div id="game-pawn" class="pawn"></div>
+        <div id="game-click-grid" class="click-grid"></div>
+      </div>
+
+      <div id="game-message" class="message">Welcome to Temple Trap!</div>
+
+      <div class="controls">
+        <button id="btn-hint" class="btn btn-primary">Hint / Solve Next</button>
+        <button id="btn-autosolve" class="btn btn-teal">Auto-Solve</button>
+        <button id="btn-reset" class="btn btn-muted">Reset</button>
+      </div>
+    </section>
+
+    <!-- Custom Level Builder -->
+    <section id="screen-editor" class="screen">
+      <button id="btn-editor-back" class="btn btn-back">← Back to Menu</button>
+      <h2 class="heading">Custom Level Builder</h2>
+      <div id="editor-error" class="message error"></div>
+
+      <div id="editor-board" class="board">
+        <div class="exit-indicator" title="Goal Exit"></div>
+        <div id="editor-tiles" class="tiles-layer"></div>
+        <div id="editor-pawn" class="pawn hidden"></div>
+        <div id="editor-grid" class="editor-grid"></div>
+      </div>
+
+      <p class="hint-text">
+        Select a piece below, click a cell to place, click placed tile to rotate, double-click or right-click to remove.
+      </p>
+
+      <div id="editor-palette" class="palette"></div>
+
+      <button id="btn-play-custom" class="btn btn-primary" disabled>Play Custom Level</button>
+    </section>
+  </div>
+
+  <script src="temple_trap.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

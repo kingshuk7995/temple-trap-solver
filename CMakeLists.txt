@@ -8,7 +8,6 @@ project(temple_trap LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
-set(CMAKE_AUTOMOC ON)
 
 # Default build type
 if(NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_BUILD_TYPE)
@@ -19,7 +18,11 @@ endif()
 # ------------------------------------------------------------
 # Compiler flags
 # ------------------------------------------------------------
-if(MSVC)
+if(EMSCRIPTEN)
+    message(STATUS "Configuring for Emscripten (WebAssembly)")
+    add_compile_options(-Wall -Wextra -Wpedantic)
+    set(CMAKE_CXX_FLAGS_RELEASE "-O3 -DNDEBUG")
+elseif(MSVC)
     message(STATUS "Configuring for MSVC compiler")
     add_compile_definitions(_SILENCE_ALL_CXX17_DEPRECATION_WARNINGS)
     add_compile_options(/W4 /EHsc /arch:AVX2)
@@ -32,14 +35,58 @@ endif()
 message(STATUS "Build type: ${CMAKE_BUILD_TYPE}")
 
 # ------------------------------------------------------------
-# Dependencies (unordered-dense via vcpkg, prebuilt Qt6 via FetchQt)
+# Emscripten (WebAssembly) target
 # ------------------------------------------------------------
+if(EMSCRIPTEN)
+    find_package(unordered_dense CONFIG QUIET)
+    if(NOT unordered_dense_FOUND)
+        include(FetchContent)
+        FetchContent_Declare(
+            unordered_dense
+            GIT_REPOSITORY https://github.com/martinus/unordered_dense.git
+            GIT_TAG v4.5.0
+        )
+        FetchContent_MakeAvailable(unordered_dense)
+    endif()
+
+    add_executable(temple_trap_wasm src/wasm_bindings.cpp)
+    set_target_properties(temple_trap_wasm PROPERTIES
+        OUTPUT_NAME "temple_trap"
+        SUFFIX ".js"
+    )
+    target_include_directories(temple_trap_wasm PRIVATE ${CMAKE_SOURCE_DIR}/src)
+    target_link_libraries(temple_trap_wasm PRIVATE unordered_dense::unordered_dense)
+    target_link_options(temple_trap_wasm PRIVATE
+        -lembind
+        -sMODULARIZE=1
+        -sEXPORT_NAME=createTempleTrapModule
+        -sALLOW_MEMORY_GROWTH=1
+        -sENVIRONMENT=web
+    )
+
+    # Copy Web UI assets and levels.json next to temple_trap.js / temple_trap.wasm
+    add_custom_command(TARGET temple_trap_wasm POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${CMAKE_SOURCE_DIR}/web/index.html $<TARGET_FILE_DIR:temple_trap_wasm>/index.html
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${CMAKE_SOURCE_DIR}/web/style.css $<TARGET_FILE_DIR:temple_trap_wasm>/style.css
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${CMAKE_SOURCE_DIR}/web/app.js $<TARGET_FILE_DIR:temple_trap_wasm>/app.js
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${CMAKE_SOURCE_DIR}/levels.json $<TARGET_FILE_DIR:temple_trap_wasm>/levels.json
+    )
+
+    return()
+endif()
+
+# ------------------------------------------------------------
+# Native Desktop (Qt6/QML) target
+# ------------------------------------------------------------
+set(CMAKE_AUTOMOC ON)
+
 find_package(unordered_dense CONFIG REQUIRED)
 include(${CMAKE_SOURCE_DIR}/cmake/FetchQt.cmake)
 
-# ------------------------------------------------------------
-# Executable target
-# ------------------------------------------------------------
 set(SOURCES
     src/main.cpp
     src/game_model.hpp
